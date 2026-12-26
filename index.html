@@ -17,6 +17,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <!-- Librería de Supabase servida desde la propia app (versión fija; el service worker la guarda en el celular). -->
 <link rel="stylesheet" href="walkout/wo.css">
+<link rel="stylesheet" href="dado/dado.css">
+<script src="dado/dado.js"></script>
 <script src="walkout/wo.js"></script>
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
@@ -3031,6 +3033,7 @@
     { id: "penalizaciones", icon: "🚨", label: "Penalizaciones" },
     { id: "premios", icon: "💰", label: "Premios" },
     { id: "dedulce", icon: "☝🏼", label: "Dedulce" },
+    { id: "dado", icon: "🎲", label: "Dado" },
     { id: "notificaciones", icon: "🔔", label: "Notificaciones", admin: true }
   ];
   // Módulos que ve la sesión (los marcados admin solo los ven los admins).
@@ -3055,6 +3058,8 @@
       body = pushStatusHtml();
     } else if (activeModule === "dedulce") {
       body = dedulceIntroHtml();
+    } else if (activeModule === "dado" && window.TFDado) {
+      body = window.TFDado.introHtml();
     } else {
       ({ tabs: topTabs, body } = renderTournamentModule());
     }
@@ -3105,7 +3110,7 @@
   }
   // Acciones que sí se permiten con datos de la última vez (solo navegar y ver).
   const STALE_OK = new Set(["close-buy", "close-end-ft", "close-help", "close-login", "close-nav", "close-pass", "close-sell", "close-start-initial",
-    "hide-push-banner", "market-page", "market-page-to", "market-sort", "open-dedulce", "open-help", "open-nav", "fm-close", "coach-cancel", "retry-market",
+    "hide-push-banner", "market-page", "market-page-to", "market-sort", "open-dedulce", "open-dado", "open-help", "open-nav", "fm-close", "coach-cancel", "retry-market",
     "set-team-view", "set-module", "set-stats-filter", "set-stats-tab", "set-tab", "set-team-tab", "admin-logout"]);
   function staleBlocked() {
     if (!state || !state.stale) return false;
@@ -5945,6 +5950,7 @@
       case "set-stats-filter": statsFilter = el.dataset.f; render(); break;
       case "set-team-view": teamView = el.dataset.view; render(); break;
       case "open-dedulce": openDedulce(); break;
+      case "open-dado": if (window.TFDado) window.TFDado.open(); break;
       case "fm-pick": fmPick = { pid: el.dataset.p, kind: el.dataset.kind, i: Number(el.dataset.i) }; render(); break;
       case "fm-set": fmSet(el.dataset.card); break;
       case "fm-close": fmPick = null; render(); break;
