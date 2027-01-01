@@ -11,24 +11,49 @@
   const rnd = n => { const r = new Uint32Array(1); crypto.getRandomValues(r); return r[0] % n; };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-  // Lo elegido en la pantalla de inicio se recuerda aunque la app se redibuje.
-  const pick = { off: new Set(), guests: "" };
+  // Los jugadores se escriben en la pantalla de inicio; se recuerdan aunque la app se redibuje.
+  const pick = { names: ["", "", "", ""] };
+  const rowsHtml = () => pick.names.map((n, i) => `<div class="lcr-row"><span class="num">${i + 1}</span>
+      <input type="text" data-i="${i}" value="${esc(n)}" placeholder="Jugador ${i + 1}" maxlength="18" autocomplete="off" enterkeyhint="next">
+      ${pick.names.length > 3 ? `<button type="button" class="lcr-del" data-i="${i}" aria-label="Quitar">✕</button>` : ""}</div>`).join("");
+  function redrawRows(focusIdx) {
+    const box = document.querySelector(".lcr-names");
+    if (!box) return;
+    box.innerHTML = rowsHtml();
+    if (focusIdx != null) { const el = box.querySelector(`input[data-i="${focusIdx}"]`); if (el) el.focus(); }
+  }
   document.addEventListener("input", e => {
-    if (!e.target.closest || !e.target.closest(".lcr-intro")) return;
-    if (e.target.classList.contains("lcr-guests")) pick.guests = e.target.value;
-    else if (e.target.type === "checkbox") { if (e.target.checked) pick.off.delete(e.target.value); else pick.off.add(e.target.value); }
+    const el = e.target;
+    if (el.closest && el.closest(".lcr-names") && el.dataset.i != null) pick.names[+el.dataset.i] = el.value;
   });
-  function introHtml(names) {
+  document.addEventListener("click", e => {
+    if (!e.target.closest) return;
+    if (e.target.closest(".lcr-add")) { if (pick.names.length < 12) { pick.names.push(""); redrawRows(pick.names.length - 1); } }
+    const del = e.target.closest(".lcr-del");
+    if (del && pick.names.length > 3) { pick.names.splice(+del.dataset.i, 1); redrawRows(); }
+  });
+  document.addEventListener("keydown", e => {
+    const el = e.target;
+    if (e.key !== "Enter" || !el.closest || !el.closest(".lcr-names")) return;
+    e.preventDefault();
+    const i = +el.dataset.i;
+    if (i + 1 < pick.names.length) { const nx = document.querySelector(`.lcr-names input[data-i="${i + 1}"]`); if (nx) nx.focus(); }
+    else if (pick.names.length < 12 && el.value.trim()) { pick.names.push(""); redrawRows(i + 1); }
+    else el.blur();
+  });
+  function introHtml() {
     return `<div class="card lcr-intro">
         <div class="lcr-ic">🎲🎲🎲</div>
         <h3>Left · Center · Right</h3>
         <p class="lcr-rules"><b>Solo pruebas.</b> Cada quien empieza con <b>🪙 3</b> y tira tantos dados como monedas tenga (máx. 3).
           <b>L</b> = una moneda al de tu izquierda · <b>C</b> = una al bote · <b>R</b> = una al de tu derecha · <b>•</b> = te la quedas.
           Sin monedas no tiras, pero sigues en juego. <b>El último con monedas se lleva todo.</b></p>
-        <div class="lcr-pick">${names.map(n => `<label><input type="checkbox" value="${esc(n)}" ${pick.off.has(n) ? "" : "checked"}>${esc(n)}</label>`).join("")}</div>
-        <input class="lcr-guests" type="text" placeholder="Invitados (separados por coma)" autocomplete="off" value="${esc(pick.guests)}">
+        <p class="lcr-lbl">¿Quiénes juegan?</p>
+        <div class="lcr-names">${rowsHtml()}</div>
+        <button type="button" class="lcr-add">+ Agregar jugador</button>
         <button class="btn-primary lcr-start" data-action="open-lcr">Jugar</button>
         <p class="lcr-err"></p>
+        <p class="lcr-tip">📱 Tip: pon el celular en horizontal para ver la mesa y los dados más grandes.</p>
       </div>`;
   }
 
@@ -51,12 +76,6 @@
     const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 1600 + Math.random() * 2600; f.Q.value = 5;
     const gn = ac.createGain(); gn.gain.setValueAtTime(v, t); gn.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
     s.connect(f).connect(gn).connect(ac.destination); s.start(t); s.stop(t + 0.05);
-  }
-  function rattle(ms) {
-    if (!audio()) return;
-    const t0 = ac.currentTime + 0.01, d = ms / 1000; let t = 0;
-    while (t < d) { clack(t0 + t, 0.45); clack(t0 + t + 0.008, 0.3); t += 0.03 + Math.random() * 0.03 + 0.08 * (t / d) ** 2; }
-    clack(t0 + d, 0.9); clack(t0 + d + 0.02, 0.6);
   }
   function tone(type, f, t, len, v) {
     const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
@@ -105,7 +124,7 @@
       const el = g.seatEls[i];
       el.classList.toggle("turn", i === g.turn && !g.over);
       el.classList.toggle("out", p.chips === 0);
-      el.querySelector(".ch").textContent = p.chips ? "🪙 " + p.chips : "sin monedas";
+      el.querySelector(".ch").textContent = "🪙 " + p.chips;
     });
     g.potEl.querySelector(".n").textContent = g.pot;
     g.potEl.querySelector(".coin-pile").textContent = "🪙".repeat(Math.min(g.pot, 8)) + (g.pot > 8 ? "…" : "");
@@ -128,22 +147,101 @@
   }
   function flash(i, cls) { const el = g.seatEls[i]; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 400); }
 
+  /* ---------- dados 3D ---------- */
+  // Caras del cubo: f0 frente, f1 atrás, f2 derecha, f3 izquierda, f4 arriba, f5 abajo.
+  const CUBE = ["L", "•", "C", "•", "R", "•"];
+  const FACE_ROT = [[0, 0], [0, 180], [0, -90], [0, 90], [-90, 0], [90, 0]];
+  function dieHtml() {
+    return `<div class="lcr-dmov"><div class="lcr-dshadow"></div><div class="lcr-cube">${CUBE.map((f, i) => `<div class="lcr-face f${i} ${f === "•" ? "dot" : f}">${f === "•" ? "" : f}</div>`).join("")}</div></div>`;
+  }
+  function slots(n, W, H, dz) {
+    const gap = n > 1 ? Math.min(dz * 1.35, (W - dz * 1.6) / (n - 1)) : 0;
+    const x0 = W / 2 - gap * (n - 1) / 2;
+    return Array.from({ length: n }, (_, k) => ({ x: x0 + gap * k + (Math.random() - .5) * dz * .15, y: H * .52 + (Math.random() - .5) * H * .16 }));
+  }
+  const finalRot = f => { const opts = CUBE.map((c, i) => c === f ? i : -1).filter(i => i >= 0); return FACE_ROT[opts[rnd(opts.length)]]; };
+  // Dados quietos (al empezar): caras de punto, un poco chuecos.
+  function restDice(n) {
+    g.tray.innerHTML = Array.from({ length: n }, dieHtml).join("");
+    const W = g.tray.clientWidth, H = g.tray.clientHeight, dz = g.tray.querySelector(".lcr-dmov").offsetWidth;
+    slots(n, W, H, dz).forEach((pt, k) => {
+      const d = g.tray.children[k];
+      d.style.transform = `translate(${pt.x}px, ${pt.y}px)`;
+      const [x, y] = FACE_ROT[1];
+      d.querySelector(".lcr-cube").style.transform = `rotateZ(${(Math.random() - .5) * 30}deg) rotateX(${x}deg) rotateY(${y}deg)`;
+    });
+  }
+  // Al girar el celular cambia el tamaño de la charola: los dados se reacomodan sin cambiar su cara.
+  function reflowDice() {
+    if (!g || g.busy) return;
+    const ds = [...g.tray.querySelectorAll(".lcr-dmov")];
+    if (!ds.length) return;
+    const W = g.tray.clientWidth, H = g.tray.clientHeight, dz = ds[0].offsetWidth;
+    slots(ds.length, W, H, dz).forEach((pt, k) => { ds[k].getAnimations().forEach(a => a.cancel()); ds[k].style.transform = `translate(${pt.x}px, ${pt.y}px)`; });
+  }
+  let reflowT = null;
+  window.addEventListener("resize", () => { clearTimeout(reflowT); reflowT = setTimeout(reflowDice, 150); });
+  function throwDice(res, ms) {
+    const n = res.length;
+    g.tray.innerHTML = Array.from({ length: n }, dieHtml).join("");
+    const W = g.tray.clientWidth, H = g.tray.clientHeight, dz = g.tray.querySelector(".lcr-dmov").offsetWidth;
+    const fromRight = Math.random() < .5;
+    slots(n, W, H, dz).forEach((end, k) => {
+      const d = g.tray.children[k], cube = d.querySelector(".lcr-cube");
+      // Sale de fuera de la charola (abajo a un lado), vuela alto y rebota dos veces antes de asentarse.
+      const sx = fromRight ? W + dz * (1.2 + Math.random()) : -dz * (1.2 + Math.random()), sy = H + dz * (.4 + Math.random() * .6);
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const P = t => ({ x: lerp(sx, end.x, t), y: lerp(sy, end.y, t) });
+      const b1 = P(.62), b2 = P(.88), m1 = P(.3), m2 = P(.76);
+      const tr = (p, sc, dy) => `translate(${p.x}px, ${p.y - (dy || 0)}px) scale(${sc})`;
+      const delay = k * 70;
+      d.animate([
+        { transform: tr(P(0), 1.5), offset: 0, easing: "cubic-bezier(.2,.6,.5,1)" },
+        { transform: tr(m1, 1.55, dz * .9), offset: .22, easing: "cubic-bezier(.5,0,.9,.6)" },
+        { transform: tr(b1, 1), offset: .48, easing: "cubic-bezier(.2,.6,.5,1)" },
+        { transform: tr(m2, 1.15, dz * .45), offset: .64, easing: "cubic-bezier(.5,0,.9,.6)" },
+        { transform: tr(b2, 1), offset: .8, easing: "cubic-bezier(.2,.6,.5,1)" },
+        { transform: tr(P(.95), 1.04, dz * .12), offset: .89, easing: "ease-in" },
+        { transform: tr(end, 1), offset: 1 }
+      ], { duration: ms - delay, delay, fill: "both" });
+      d.querySelector(".lcr-dshadow").animate([{ opacity: .2 }, { opacity: .25, offset: .22 }, { opacity: 1, offset: .48 }, { opacity: .5, offset: .64 }, { opacity: 1, offset: .8 }, { opacity: 1 }], { duration: ms - delay, delay, fill: "both" });
+      const [fx, fy] = finalRot(res[k]);
+      const dir = () => (Math.random() < .5 ? -1 : 1);
+      const ex = fx + dir() * 360 * (2 + rnd(2)), ey = fy + dir() * 360 * (2 + rnd(2)), fz = (Math.random() - .5) * 30, ez = fz + dir() * 360;
+      const rot = (z, x, y) => `rotateZ(${z}deg) rotateX(${x}deg) rotateY(${y}deg)`;
+      cube.animate([
+        { transform: rot(ez + dir() * 180, ex + dir() * 200, ey + dir() * 160) },
+        { transform: rot(lerp(ez, fz, .55), lerp(ex, fx, .6), lerp(ey, fy, .6)), offset: .48 },
+        { transform: rot(lerp(ez, fz, .85), lerp(ex, fx, .9), lerp(ey, fy, .9)), offset: .8 },
+        { transform: rot(fz, fx, fy) }
+      ], { duration: ms - delay, delay, fill: "both", easing: "cubic-bezier(.25,.6,.35,1)" });
+    });
+  }
+  function throwSound(n, ms) {
+    if (!audio()) return;
+    const t0 = ac.currentTime + 0.01, d = ms / 1000;
+    // Traqueteo en el aire (los dados chocando entre sí) y golpes en cada rebote.
+    let t = 0; while (t < d * .45) { clack(t0 + t, 0.28); t += 0.05 + Math.random() * 0.05; }
+    for (let k = 0; k < n; k++) {
+      const off = k * 0.07;
+      [[.48, .95], [.8, .7], [.89, .4], [1, .3]].forEach(([p, v]) => { const at = t0 + off + (d - off) * p; clack(at, v); clack(at + 0.012, v * .6); });
+      for (let r = 0; r < 4; r++) clack(t0 + off + (d - off) * (.9 + r * .025), 0.15);
+    }
+  }
+
   async function doRoll() {
     if (!g || g.busy || g.over) return;
     g.busy = true; g.btn.disabled = true;
     audio();
     const me = g.turn, p = g.players[me], n = Math.min(START, p.chips);
     const res = Array.from({ length: n }, () => FACES[rnd(6)]);
-    // Dados girando (caras al azar) con sonido mientras ruedan.
-    g.dice.innerHTML = res.map(() => `<div class="lcr-die rolling"></div>`).join("");
-    const dEls = [...g.dice.children];
-    const ROLL = 1000;
-    rattle(ROLL);
+    // Los dados se lanzan a la charola: vuelan, giran, rebotan y caen en su cara.
+    const THROW = 1500;
+    throwDice(res, THROW);
+    throwSound(res.length, THROW);
     if (navigator.vibrate) navigator.vibrate([20, 40, 20, 40, 20]);
-    const spin = setInterval(() => dEls.forEach(d => { const f = FACES[rnd(6)]; d.className = "lcr-die rolling " + (f === "•" ? "dot" : f); d.textContent = f === "•" ? "" : f; }), 70);
-    await sleep(ROLL);
-    clearInterval(spin);
-    dEls.forEach((d, k) => { const f = res[k]; d.className = "lcr-die land " + (f === "•" ? "dot" : f); d.textContent = f === "•" ? "" : f; });
+    await sleep(THROW + 150);
+    g.tray.querySelectorAll(".lcr-dmov").forEach((d, k) => { if (res[k] !== "•") d.classList.add("hit"); });
     // Mover las monedas, una por dado.
     const parts = [];
     for (const f of res) {
@@ -224,7 +322,7 @@
       g.table.appendChild(el);
       return el;
     });
-    g.dice.innerHTML = [0, 1, 2].map(() => `<div class="lcr-die dot"></div>`).join("");
+    restDice(Math.min(START, g.players[g.turn].chips));
     g.winEl.classList.remove("on");
     g.btn.disabled = false;
     drawSeats(); turnMsg();
@@ -233,24 +331,23 @@
   function open() {
     if (g) return;
     const intro = document.querySelector(".lcr-intro");
-    const names = [...(intro ? intro.querySelectorAll(".lcr-pick input:checked") : [])].map(x => x.value);
-    const guests = intro ? intro.querySelector(".lcr-guests").value.split(",").map(s => s.trim()).filter(Boolean) : [];
-    const all = [...new Set(names.concat(guests))].slice(0, 12);
+    const seen = new Set(), all = [];
+    pick.names.map(x => x.trim()).filter(Boolean).forEach(n => { if (!seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); all.push(n); } });
     const err = intro && intro.querySelector(".lcr-err");
-    if (all.length < 3) { if (err) err.textContent = "Se necesitan al menos 3 jugadores."; return; }
+    if (all.length < 3) { if (err) err.textContent = "Escribe al menos 3 jugadores."; return; }
     if (err) err.textContent = "";
     audio();
     if ("speechSynthesis" in window) { try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (e) { } }
     const layer = document.createElement("div");
     layer.className = "lcr-layer";
     layer.innerHTML = `<div class="lcr-top"><h2>🎲 LCR</h2><button class="lcr-mute" aria-label="Sonido">${muted ? "🔇" : "🔊"}</button><button class="lcr-x" aria-label="Cerrar">✕</button></div>
-      <div class="lcr-table"><div class="lcr-felt"></div><div class="lcr-pot"><div class="lbl">Bote</div><div class="n">0</div><div class="coin-pile"></div></div></div>
-      <div class="lcr-bottom"><div class="lcr-msg"></div><div class="lcr-dice"></div><button class="lcr-roll">🎲 Lanzar</button></div>
+      <div class="lcr-tablewrap"><div class="lcr-table"><div class="lcr-felt"></div><div class="lcr-pot"><div class="lbl">Bote</div><div class="n">0</div><div class="coin-pile"></div></div></div></div>
+      <div class="lcr-side"><div class="lcr-msg"></div><div class="lcr-tray"></div><button class="lcr-roll">🎲 Lanzar</button></div>
       <div class="lcr-win"><div class="tro">🏆</div><div class="who"></div><div class="pay"></div>
         <div class="btns"><button class="again">🔁 Otra vez</button><button class="leave">Salir</button></div></div>
       <canvas class="lcr-canvas"></canvas>`;
     document.body.appendChild(layer);
-    g = { layer, table: layer.querySelector(".lcr-table"), potEl: layer.querySelector(".lcr-pot"), msg: layer.querySelector(".lcr-msg"), dice: layer.querySelector(".lcr-dice"),
+    g = { layer, table: layer.querySelector(".lcr-table"), potEl: layer.querySelector(".lcr-pot"), msg: layer.querySelector(".lcr-msg"), tray: layer.querySelector(".lcr-tray"),
       btn: layer.querySelector(".lcr-roll"), winEl: layer.querySelector(".lcr-win"), canvas: layer.querySelector(".lcr-canvas"), names: all, raf: 0 };
     g.btn.addEventListener("click", doRoll);
     layer.querySelector(".lcr-x").addEventListener("click", close);
