@@ -1,10 +1,10 @@
 /* Módulo 🎲 LCR (Left, Center, Right): SOLO PRUEBAS (ejercicio). Para quitarlo, borrar la carpeta lcr/ y volver a copiar index.html.
    Cada quien empieza con 3 monedas y tira tantos dados como monedas tenga (máximo 3).
-   L = una moneda al de la izquierda, C = una al bote, R = una al de la derecha, • = se la queda.
+   I = una moneda al de la izquierda, C = una al bote, D = una al de la derecha, • = se la queda.
    Quien se queda sin monedas no tira, pero sigue en juego. El último con monedas se lleva todo. */
 (function () {
   "use strict";
-  const START = 3, FACES = ["L", "C", "R", "•", "•", "•"];
+  const START = 3, FACES = ["I", "C", "D", "•", "•", "•"];
   const COLORS = ["#3ecb71", "#ffd23f", "#4ea1ff", "#ff6b81", "#b57bff", "#ff9f43", "#2dd4bf", "#f472b6", "#a3e635", "#f87171", "#60a5fa", "#fbbf24"];
   let g = null, ac = null, muted = false;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -44,9 +44,9 @@
   function introHtml() {
     return `<div class="card lcr-intro">
         <div class="lcr-ic">🎲🎲🎲</div>
-        <h3>Left · Center · Right</h3>
+        <h3>Izquierda · Centro · Derecha</h3>
         <p class="lcr-rules"><b>Solo pruebas.</b> Cada quien empieza con <b>🪙 3</b> y tira tantos dados como monedas tenga (máx. 3).
-          <b>L</b> = una moneda al de tu izquierda · <b>C</b> = una al bote · <b>R</b> = una al de tu derecha · <b>•</b> = te la quedas.
+          <b>I</b> = una moneda al de tu izquierda · <b>C</b> = una al bote · <b>D</b> = una al de tu derecha · <b>•</b> = te la quedas.
           Sin monedas no tiras, pero sigues en juego. <b>El último con monedas se lleva todo.</b></p>
         <p class="lcr-lbl">¿Quiénes juegan?</p>
         <div class="lcr-names">${rowsHtml()}</div>
@@ -110,7 +110,7 @@
 
   /* ---------- mesa ---------- */
   // Asientos en círculo empezando abajo, en el sentido de las manecillas del reloj.
-  // Sentado viendo al centro, tu izquierda es el siguiente asiento: L = i+1, R = i-1. Los turnos van hacia la izquierda.
+  // Sentado viendo al centro, tu izquierda es el siguiente asiento: I = i+1, D = i-1. Los turnos van hacia la izquierda.
   function seatPos(i, n) {
     const a = Math.PI / 2 + (i * 2 * Math.PI) / n;
     return { x: 50 + 41 * Math.cos(a), y: 50 + 41 * Math.sin(a) };
@@ -149,7 +149,7 @@
 
   /* ---------- dados 3D ---------- */
   // Caras del cubo: f0 frente, f1 atrás, f2 derecha, f3 izquierda, f4 arriba, f5 abajo.
-  const CUBE = ["L", "•", "C", "•", "R", "•"];
+  const CUBE = ["I", "•", "C", "•", "D", "•"];
   const FACE_ROT = [[0, 0], [0, 180], [0, -90], [0, 90], [-90, 0], [90, 0]];
   function dieHtml() {
     return `<div class="lcr-dmov"><div class="lcr-dshadow"></div><div class="lcr-cube">${CUBE.map((f, i) => `<div class="lcr-face f${i} ${f === "•" ? "dot" : f}">${f === "•" ? "" : f}</div>`).join("")}</div></div>`;
@@ -246,7 +246,7 @@
     const parts = [];
     for (const f of res) {
       if (f === "•") { keepSound(); continue; }
-      const to = f === "L" ? left(me) : f === "R" ? right(me) : "pot";
+      const to = f === "I" ? left(me) : f === "D" ? right(me) : "pot";
       p.chips--; flash(me, "lost");
       await flyCoin(me, to);
       if (to === "pot") { g.pot++; g.potEl.classList.remove("bump"); void g.potEl.offsetWidth; g.potEl.classList.add("bump"); }
@@ -255,9 +255,9 @@
       drawSeats();
       await sleep(120);
     }
-    const counts = { L: 0, C: 0, R: 0, "•": 0 }; res.forEach(f => counts[f]++);
-    if (counts.L) parts.push(`⬅ ${counts.L} a ${esc(g.players[left(me)].name)}`);
-    if (counts.R) parts.push(`➡ ${counts.R} a ${esc(g.players[right(me)].name)}`);
+    const counts = { I: 0, C: 0, D: 0, "•": 0 }; res.forEach(f => counts[f]++);
+    if (counts.I) parts.push(`⬅ ${counts.I} a ${esc(g.players[left(me)].name)}`);
+    if (counts.D) parts.push(`➡ ${counts.D} a ${esc(g.players[right(me)].name)}`);
     if (counts.C) parts.push(`⬇ ${counts.C} al bote`);
     if (counts["•"]) parts.push(`se queda ${counts["•"]}`);
     const summary = `<b>${esc(p.name)}</b>: ${parts.join(" · ")}`;
