@@ -1,0 +1,77 @@
+/* Módulo 🎲 LCR (Left, Center, Right): SOLO PRUEBAS (ejercicio). Para quitarlo, borrar la carpeta lcr/ y volver a copiar index.html. */
+.lcr-intro { padding: 22px 18px; }
+.lcr-intro .lcr-ic { font-size: 56px; line-height: 1; text-align: center; margin-bottom: 8px; }
+.lcr-intro h3 { text-align: center; font-family: var(--font-display); font-size: 24px; margin: 0 0 6px; }
+.lcr-intro .lcr-rules { color: var(--text-muted); font-size: 14px; line-height: 1.55; margin: 0 auto 16px; max-width: 460px; }
+.lcr-intro .lcr-rules b { color: var(--text); }
+.lcr-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 10px 0 12px; }
+.lcr-pick label { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); font-weight: 600; cursor: pointer; }
+.lcr-pick input { width: 18px; height: 18px; accent-color: var(--accent); }
+.lcr-guests { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; margin-bottom: 14px; }
+.lcr-intro .lcr-start { display: block; width: 100%; font-size: 17px; padding: 14px 20px; }
+.lcr-intro .lcr-err { color: var(--red); font-size: 13.5px; text-align: center; margin: 8px 0 0; min-height: 1em; }
+
+.lcr-layer { position: fixed; inset: 0; z-index: 200; overflow: hidden; background: radial-gradient(circle at 50% 38%, #1c5a3f 0%, #0f2f22 55%, #07140e 100%);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; color: #eef7f1; display: flex; flex-direction: column; }
+.lcr-top { display: flex; align-items: center; gap: 10px; padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 0 16px; }
+.lcr-top h2 { margin: 0; flex: 1; font-family: var(--font-display); font-size: 22px; letter-spacing: .04em; }
+.lcr-x, .lcr-mute { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.15); background: rgba(0,0,0,.3); color: #fff; font-size: 17px; }
+
+/* Mesa */
+.lcr-table { position: relative; flex: 0 0 auto; width: min(94vw, 420px); aspect-ratio: 1 / 1; margin: 6px auto 0; }
+.lcr-felt { position: absolute; inset: 15%; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #2b8a5c, #15583a 70%); box-shadow: inset 0 0 0 8px #6b3f1f, inset 0 0 0 12px #8a5630, 0 10px 30px rgba(0,0,0,.5), inset 0 0 40px rgba(0,0,0,.45); }
+.lcr-pot { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; }
+.lcr-pot .lbl { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; opacity: .8; font-weight: 700; }
+.lcr-pot .n { font-family: var(--font-display); font-weight: 900; font-size: 40px; line-height: 1; text-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.lcr-pot .coin-pile { font-size: 22px; margin-top: 2px; min-height: 26px; }
+.lcr-pot.bump { animation: lcr-bump .35s ease; }
+.lcr-seat { position: absolute; width: 92px; margin-left: -46px; margin-top: -42px; text-align: center; transition: transform .25s ease, opacity .25s ease; }
+.lcr-seat .av { width: 52px; height: 52px; margin: 0 auto 3px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 20px;
+  background: var(--seat, #3ecb71); color: #07140e; border: 3px solid rgba(255,255,255,.85); box-shadow: 0 4px 10px rgba(0,0,0,.45); }
+.lcr-seat .nm { font-weight: 700; font-size: 13px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.lcr-seat .ch { display: inline-block; margin-top: 2px; padding: 1px 8px; border-radius: 999px; background: rgba(0,0,0,.45); font-weight: 800; font-size: 13px; }
+.lcr-seat.turn { transform: scale(1.15); z-index: 2; }
+.lcr-seat.turn .av { box-shadow: 0 0 0 4px #ffd23f, 0 0 24px 6px rgba(255,210,63,.8); animation: lcr-pulse 1s ease-in-out infinite; }
+.lcr-seat.out { opacity: .45; }
+.lcr-seat.out .ch { background: rgba(120,0,0,.5); }
+.lcr-seat.got .ch { animation: lcr-bump .35s ease; background: rgba(62,203,113,.6); }
+.lcr-seat.lost .ch { animation: lcr-bump .35s ease; background: rgba(229,87,61,.7); }
+.lcr-fly { position: absolute; z-index: 5; font-size: 26px; margin: -14px 0 0 -14px; pointer-events: none; transition: left .6s cubic-bezier(.3,.7,.3,1), top .6s cubic-bezier(.3,.7,.3,1), transform .6s ease; filter: drop-shadow(0 3px 3px rgba(0,0,0,.5)); }
+
+/* Dados y botón */
+.lcr-bottom { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; padding: 0 16px calc(18px + env(safe-area-inset-bottom, 0px)); }
+.lcr-msg { min-height: 44px; text-align: center; font-size: 15px; line-height: 1.4; max-width: 420px; }
+.lcr-msg b { color: #ffd23f; }
+.lcr-dice { display: flex; gap: 14px; min-height: 76px; align-items: center; }
+.lcr-die { width: 70px; height: 70px; border-radius: 14px; display: grid; place-items: center; font-family: var(--font-display); font-weight: 900; font-size: 40px;
+  background: linear-gradient(145deg, #fff, #e7e1d7 60%, #cfc6b8); color: #1a1a1a; box-shadow: 0 6px 14px rgba(0,0,0,.45), inset -5px -6px 12px rgba(0,0,0,.12); }
+.lcr-die.rolling { animation: lcr-tumble .16s linear infinite; }
+.lcr-die.L { color: #1d6fd6; } .lcr-die.R { color: #d6301d; } .lcr-die.C { color: #c98500; }
+.lcr-die.dot::after { content: ""; width: 20px; height: 20px; border-radius: 50%; background: #1a1a1a; }
+.lcr-die.land { animation: lcr-land .3s ease-out; }
+.lcr-roll { width: 100%; max-width: 420px; padding: 17px 20px; border: 0; border-radius: 16px; font: inherit; font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: .03em;
+  color: #2a1800; background: linear-gradient(180deg, #ffe27a, #f2b21b); box-shadow: 0 6px 0 #a86f00, 0 10px 24px rgba(0,0,0,.4); cursor: pointer; }
+.lcr-roll:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 #a86f00, 0 4px 12px rgba(0,0,0,.4); }
+.lcr-roll:disabled { filter: grayscale(.6) brightness(.8); cursor: default; }
+
+/* Ganador */
+.lcr-win { position: absolute; inset: 0; z-index: 8; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px;
+  background: radial-gradient(circle at 50% 45%, #ffe08a 0%, #f2a91f 40%, #6e3600 100%); color: #3a1d00; }
+.lcr-win.on { display: flex; }
+.lcr-win::before { content: ""; position: absolute; inset: -50%; background: repeating-conic-gradient(from 0deg, rgba(255,255,255,.35) 0deg 9deg, rgba(255,255,255,0) 9deg 22deg); animation: lcr-spin 8s linear infinite; }
+.lcr-win > * { position: relative; }
+.lcr-win .tro { font-size: 90px; line-height: 1; animation: lcr-pop .7s cubic-bezier(.2,1.6,.4,1) both; }
+.lcr-win .who { font-family: var(--font-display); font-weight: 900; font-size: clamp(44px, 14vw, 96px); line-height: 1; color: #fff; -webkit-text-stroke: 2px #a35200; text-shadow: 0 6px 0 #7a3c00, 0 0 30px #fff3b0; animation: lcr-pop .7s .1s cubic-bezier(.2,1.6,.4,1) both; }
+.lcr-win .pay { font-family: var(--font-display); font-weight: 800; font-size: 24px; margin: 10px 0 26px; }
+.lcr-win .btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.lcr-win button { padding: 14px 22px; border-radius: 14px; border: 0; font: inherit; font-weight: 800; font-size: 16px; }
+.lcr-win .again { background: #2a1800; color: #ffe27a; }
+.lcr-win .leave { background: rgba(255,255,255,.55); color: #3a1d00; }
+.lcr-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+
+@keyframes lcr-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes lcr-bump { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes lcr-tumble { 0% { transform: rotate(0) translateY(0); } 25% { transform: rotate(12deg) translateY(-6px); } 50% { transform: rotate(-8deg) translateY(2px); } 75% { transform: rotate(10deg) translateY(-4px); } 100% { transform: rotate(0) translateY(0); } }
+@keyframes lcr-land { 0% { transform: scale(1.3); } 100% { transform: scale(1); } }
+@keyframes lcr-spin { to { transform: rotate(360deg); } }
+@keyframes lcr-pop { 0% { transform: scale(.2); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
