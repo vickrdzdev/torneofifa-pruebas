@@ -1645,7 +1645,7 @@
       const tag = r.ok && (r.headers.get("etag") || r.headers.get("last-modified"));
       if (!tag) return;
       if (!appTag) { appTag = tag; return; }
-      const busy = document.querySelector(".modal-overlay, .wo-layer") || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+      const busy = document.querySelector(".modal-overlay, .wo-layer, .lcr-layer") || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
       if (tag !== appTag && !busy) location.reload();
     } catch (e) { /* sin conexión: se revisa la próxima vez */ }
   }

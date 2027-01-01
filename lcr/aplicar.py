@@ -11,6 +11,7 @@ rep = [
     ('    { id: "dedulce", icon: "☝🏼", label: "Dedulce" },', '    { id: "dedulce", icon: "☝🏼", label: "Dedulce" },\n    { id: "lcr", icon: "🎲", label: "LCR" },'),
     ('      body = dedulceIntroHtml();\n', '      body = dedulceIntroHtml();\n    } else if (activeModule === "lcr" && window.TFLcr) {\n      body = window.TFLcr.introHtml(state.players.map(p => p.name));\n'),
     ('"open-dedulce", ', '"open-dedulce", "open-lcr", '),
+    ('const busy = document.querySelector(".modal-overlay, .wo-layer")', 'const busy = document.querySelector(".modal-overlay, .wo-layer, .lcr-layer")'),
     ('      case "open-dedulce": openDedulce(); break;', '      case "open-dedulce": openDedulce(); break;\n      case "open-lcr": if (window.TFLcr) window.TFLcr.open(); break;'),
 ]
 for a, b in rep:

@@ -109,6 +109,29 @@
     } catch (e) { }
   }
 
+  /* ---------- partida guardada ---------- */
+  // La partida se guarda en el celular después de cada tiro: si se bloquea la pantalla y el
+  // navegador recarga la página, al volver la mesa se reabre sola donde iba.
+  const SAVE_KEY = "tf_lcr_partida";
+  function saveGame(st) {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, at: Date.now(), names: g.names, players: st.players, pot: st.pot, turn: st.turn, msg: st.msg || "" })); } catch (e) { }
+  }
+  function loadGame() {
+    try {
+      const d = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+      if (!d || d.v !== 1 || !Array.isArray(d.players) || d.players.length < 3 || Date.now() - d.at > 24 * 3600 * 1000) return null;
+      if (d.players.filter(p => p.chips > 0).length < 2) return null;
+      return d;
+    } catch (e) { return null; }
+  }
+  function clearGame() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
+  // Pantalla encendida mientras la mesa está abierta (donde el navegador lo permite).
+  let wake = null;
+  async function keepAwake() {
+    try { if (g && "wakeLock" in navigator && document.visibilityState === "visible" && !wake) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } } catch (e) { wake = null; }
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && g) keepAwake(); });
+
   /* ---------- mesa ---------- */
   // Asientos en círculo empezando abajo, en el sentido de las manecillas del reloj.
   // Sentado viendo al centro, tu izquierda es el siguiente asiento: I = i+1, D = i-1. Los turnos van hacia la izquierda.
@@ -257,6 +280,15 @@
     audio();
     const me = g.turn, p = g.players[me], n = Math.min(START, p.chips);
     const res = Array.from({ length: n }, () => FACES[rnd(6)]);
+    // El resultado se guarda de una vez (antes de la animación): si el celular se bloquea a media tirada, no se pierde ni se repite.
+    {
+      const after = g.players.map(x => ({ name: x.name, chips: x.chips }));
+      let pot = g.pot;
+      res.forEach(f => { if (f === "•") return; after[me].chips--; if (f === "C") pot++; else after[f === "I" ? left(me) : right(me)].chips++; });
+      const alive = after.filter(x => x.chips > 0).length;
+      if (alive <= 1) clearGame();
+      else { let nx = left(me); while (after[nx].chips === 0) nx = left(nx); saveGame({ players: after, pot, turn: nx, msg: `Turno de <b>${esc(after[nx].name)}</b> · tira ${Math.min(START, after[nx].chips)}` }); }
+    }
     // Los dados se lanzan a la charola: vuelan, giran, rebotan y caen en su cara.
     const THROW = 1500;
     throwDice(res, THROW);
@@ -298,6 +330,7 @@
   }
   async function finish(wi) {
     g.over = true;
+    clearGame();
     const w = g.players[wi], total = g.players.length * START;
     // El ganador recibe el bote.
     for (let k = 0; k < Math.min(g.pot, 6); k++) { flyCoin("pot", wi); await sleep(90); }
@@ -332,8 +365,13 @@
     // Lugares y primer turno al azar.
     const order = names.slice();
     for (let i = order.length - 1; i > 0; i--) { const j = rnd(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
-    g.players = order.map(name => ({ name, chips: START }));
-    g.pot = 0; g.over = false; g.busy = false; g.turn = rnd(order.length);
+    setupTable(order.map(name => ({ name, chips: START })), 0, rnd(order.length));
+    saveGame({ players: g.players, pot: g.pot, turn: g.turn });
+  }
+  function setupTable(players, pot, turn, msg) {
+    const order = players.map(p => p.name);
+    g.players = players.map(p => ({ name: p.name, chips: p.chips }));
+    g.pot = pot; g.over = false; g.busy = false; g.turn = turn; g.ring = null;
     g.table.querySelectorAll(".lcr-seat, .lcr-fly").forEach(e => e.remove());
     // Con muchos jugadores los asientos se hacen más chicos para que quepan alrededor de la mesa.
     g.table.classList.toggle("many", order.length >= 9 && order.length < 12);
@@ -351,16 +389,23 @@
     g.winEl.classList.remove("on");
     g.btn.disabled = false;
     drawSeats(); turnMsg();
+    if (msg) setMsg(msg);
   }
 
-  function open() {
+  function open(saved) {
     if (g) return;
-    const intro = document.querySelector(".lcr-intro");
-    const seen = new Set(), all = [];
-    pick.names.map(x => x.trim()).filter(Boolean).forEach(n => { if (!seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); all.push(n); } });
-    const err = intro && intro.querySelector(".lcr-err");
-    if (all.length < 3) { if (err) err.textContent = "Escribe al menos 3 jugadores."; return; }
-    if (err) err.textContent = "";
+    let all;
+    if (saved && saved.players) all = saved.names || saved.players.map(p => p.name);
+    else {
+      saved = null;
+      const intro = document.querySelector(".lcr-intro");
+      const seen = new Set();
+      all = [];
+      pick.names.map(x => x.trim()).filter(Boolean).forEach(n => { if (!seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); all.push(n); } });
+      const err = intro && intro.querySelector(".lcr-err");
+      if (all.length < 3) { if (err) err.textContent = "Escribe al menos 3 jugadores."; return; }
+      if (err) err.textContent = "";
+    }
     audio();
     if ("speechSynthesis" in window) { try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (e) { } }
     const layer = document.createElement("div");
@@ -375,17 +420,23 @@
     g = { layer, table: layer.querySelector(".lcr-table"), potEl: layer.querySelector(".lcr-pot"), msg: layer.querySelector(".lcr-msg"), tray: layer.querySelector(".lcr-tray"),
       btn: layer.querySelector(".lcr-roll"), winEl: layer.querySelector(".lcr-win"), canvas: layer.querySelector(".lcr-canvas"), names: all, raf: 0 };
     g.btn.addEventListener("click", doRoll);
-    layer.querySelector(".lcr-x").addEventListener("click", close);
-    layer.querySelector(".leave").addEventListener("click", close);
+    layer.querySelector(".lcr-x").addEventListener("click", () => { if (g.over || confirm("¿Terminar la partida? Se pierde el juego en curso.")) { clearGame(); close(); } });
+    layer.querySelector(".leave").addEventListener("click", () => { clearGame(); close(); });
     layer.querySelector(".again").addEventListener("click", () => { cancelAnimationFrame(g.raf); g.canvas.getContext("2d").clearRect(0, 0, g.canvas.width, g.canvas.height); newGame(g.names); });
     layer.querySelector(".lcr-mute").addEventListener("click", e => { muted = !muted; e.currentTarget.textContent = muted ? "🔇" : "🔊"; if (muted && "speechSynthesis" in window) speechSynthesis.cancel(); });
-    newGame(all);
+    if (saved) { setupTable(saved.players, saved.pot, saved.turn, saved.msg ? saved.msg + "<br><small>↩️ Partida recuperada</small>" : "↩️ Partida recuperada"); }
+    else newGame(all);
+    keepAwake();
   }
   function close() {
     if (!g) return;
     cancelAnimationFrame(g.raf);
     if ("speechSynthesis" in window) speechSynthesis.cancel();
+    if (wake) { try { wake.release(); } catch (e) { } wake = null; }
     g.layer.remove(); g = null;
   }
+  // Al abrir la app: si había una partida a medias (p. ej. se recargó al desbloquear el celular), se reabre sola.
+  function resume() { const d = loadGame(); if (d && !g) open(d); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", resume); else resume();
   window.TFLcr = { introHtml, open, close };
 })();
