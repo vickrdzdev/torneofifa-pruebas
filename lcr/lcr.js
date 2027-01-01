@@ -5,7 +5,8 @@
 (function () {
   "use strict";
   const START = 3, FACES = ["I", "C", "D", "•", "•", "•"];
-  const COLORS = ["#3ecb71", "#ffd23f", "#4ea1ff", "#ff6b81", "#b57bff", "#ff9f43", "#2dd4bf", "#f472b6", "#a3e635", "#f87171", "#60a5fa", "#fbbf24"];
+  const MAXP = 15;
+  const COLORS = ["#3ecb71", "#ffd23f", "#4ea1ff", "#ff6b81", "#b57bff", "#ff9f43", "#2dd4bf", "#f472b6", "#a3e635", "#f87171", "#60a5fa", "#fbbf24", "#c084fc", "#34d399", "#fb7185"];
   let g = null, ac = null, muted = false;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const rnd = n => { const r = new Uint32Array(1); crypto.getRandomValues(r); return r[0] % n; };
@@ -28,7 +29,7 @@
   });
   document.addEventListener("click", e => {
     if (!e.target.closest) return;
-    if (e.target.closest(".lcr-add")) { if (pick.names.length < 12) { pick.names.push(""); redrawRows(pick.names.length - 1); } }
+    if (e.target.closest(".lcr-add")) { if (pick.names.length < MAXP) { pick.names.push(""); redrawRows(pick.names.length - 1); } }
     const del = e.target.closest(".lcr-del");
     if (del && pick.names.length > 3) { pick.names.splice(+del.dataset.i, 1); redrawRows(); }
   });
@@ -38,7 +39,7 @@
     e.preventDefault();
     const i = +el.dataset.i;
     if (i + 1 < pick.names.length) { const nx = document.querySelector(`.lcr-names input[data-i="${i + 1}"]`); if (nx) nx.focus(); }
-    else if (pick.names.length < 12 && el.value.trim()) { pick.names.push(""); redrawRows(i + 1); }
+    else if (pick.names.length < MAXP && el.value.trim()) { pick.names.push(""); redrawRows(i + 1); }
     else el.blur();
   });
   function introHtml() {
@@ -111,9 +112,30 @@
   /* ---------- mesa ---------- */
   // Asientos en círculo empezando abajo, en el sentido de las manecillas del reloj.
   // Sentado viendo al centro, tu izquierda es el siguiente asiento: I = i+1, D = i-1. Los turnos van hacia la izquierda.
+  // Si la mesa es ovalada (celular en horizontal), los asientos se reparten a la misma distancia
+  // a lo largo de la orilla para que no se amontonen en las curvas.
   function seatPos(i, n) {
-    const a = Math.PI / 2 + (i * 2 * Math.PI) / n;
-    return { x: 50 + 41 * Math.cos(a), y: 50 + 41 * Math.sin(a) };
+    const r = n >= 12 ? 44 : n >= 9 ? 42.5 : 41;
+    const W = g && g.table ? g.table.clientWidth : 1, H = g && g.table ? g.table.clientHeight : 1;
+    if (!W || !H || Math.abs(W - H) < 8) {
+      const a = Math.PI / 2 + (i * 2 * Math.PI) / n;
+      return { x: 50 + r * Math.cos(a), y: 50 + r * Math.sin(a) };
+    }
+    const key = n + ":" + W + "x" + H;
+    if (!g.ring || g.ring.key !== key) {
+      const rx = W * r / 100, ry = H * r / 100, S = 720, pts = [], len = [0];
+      for (let k = 0; k <= S; k++) { const a = Math.PI / 2 + k * 2 * Math.PI / S; pts.push([Math.cos(a), Math.sin(a)]); }
+      for (let k = 1; k <= S; k++) len.push(len[k - 1] + Math.hypot((pts[k][0] - pts[k - 1][0]) * rx, (pts[k][1] - pts[k - 1][1]) * ry));
+      const total = len[S], out = [];
+      let k = 0;
+      for (let j = 0; j < n; j++) { const want = total * j / n; while (k < S && len[k + 1] < want) k++; out.push({ x: 50 + r * pts[k][0], y: 50 + r * pts[k][1] }); }
+      g.ring = { key, out };
+    }
+    return g.ring.out[i];
+  }
+  function placeSeats() {
+    if (!g || !g.seatEls) return;
+    g.seatEls.forEach((el, i) => { const p = seatPos(i, g.players.length); el.style.left = p.x + "%"; el.style.top = p.y + "%"; });
   }
   const left = i => (i + 1) % g.players.length;
   const right = i => (i - 1 + g.players.length) % g.players.length;
@@ -180,7 +202,7 @@
     slots(ds.length, W, H, dz).forEach((pt, k) => { ds[k].getAnimations().forEach(a => a.cancel()); ds[k].style.transform = `translate(${pt.x}px, ${pt.y}px)`; });
   }
   let reflowT = null;
-  window.addEventListener("resize", () => { clearTimeout(reflowT); reflowT = setTimeout(reflowDice, 150); });
+  window.addEventListener("resize", () => { clearTimeout(reflowT); reflowT = setTimeout(() => { placeSeats(); reflowDice(); }, 150); });
   function throwDice(res, ms) {
     const n = res.length;
     g.tray.innerHTML = Array.from({ length: n }, dieHtml).join("");
@@ -313,6 +335,9 @@
     g.players = order.map(name => ({ name, chips: START }));
     g.pot = 0; g.over = false; g.busy = false; g.turn = rnd(order.length);
     g.table.querySelectorAll(".lcr-seat, .lcr-fly").forEach(e => e.remove());
+    // Con muchos jugadores los asientos se hacen más chicos para que quepan alrededor de la mesa.
+    g.table.classList.toggle("many", order.length >= 9 && order.length < 12);
+    g.table.classList.toggle("crowd", order.length >= 12);
     g.seatEls = g.players.map((p, i) => {
       const el = document.createElement("div");
       const pos = seatPos(i, g.players.length);
